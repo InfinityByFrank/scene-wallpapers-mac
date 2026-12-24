@@ -1,4 +1,4 @@
-# Wallpaper Engine for Mac (no oficial)
+# Scene Wallpapers Mac
 
 > Unofficial project, not affiliated with or endorsed by Wallpaper Engine or its authors.
 
