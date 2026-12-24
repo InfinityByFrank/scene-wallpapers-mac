@@ -14,10 +14,11 @@ def steam():
 
 
 WORKSHOP = steam() + "/workshop/content/431960"
-TIPOS, NOMBRE = ["todos", "video", "scene", "sin avisos", "favoritos"], {"video": "Video", "scene": "Escena", "web": "Web"}
+TIPOS, NOMBRE = ["todos", "video", "scene", "sin avisos", "favoritos", "omitidos"], {"video": "Video", "scene": "Escena", "web": "Web"}
 CADA = [0, 5, 15, 30, 60]
-AYUDA = [("↑ ↓", "moverte por la lista"), ("Enter", "poner ese fondo"), ("x", "quitar el fondo animado"), ("z", "poner uno al azar"),
-         ("/", "buscar por nombre o número (Esc borra la búsqueda)"), ("t", "filtrar: todos, video, escena, sin avisos, favoritos"),
+AYUDA = [("↑ ↓", "moverte por la lista"), ("Enter", "poner ese fondo"), ("x", "quitar el fondo del escritorio (sigue en la lista)"), ("o", "omitir de la lista, o devolverlo (se ven con t: omitidos)"),
+         ("O", "omitir de una vez todos los que no abren"), ("z", "poner uno al azar"),
+         ("/", "buscar por nombre o número (Esc borra la búsqueda)"), ("t", "filtrar: todos, video, escena, sin avisos, favoritos, omitidos"),
          ("f", "marcar o desmarcar favorito"), ("v", "ver la vista previa (otra vez: cerrarla)"), ("a", "modo ahorro sí/no (solo escenas)"),
          ("c", "cambio automático: no, 5, 15, 30 o 60 minutos"), ("n", "anotar qué se ve mal, para corregirlo después"),
          ("m", "mapear: sincroniza con Steam Workshop y revisa todos (otra vez: parar)"),
@@ -41,7 +42,7 @@ def ajustar(s, n):
 
 class App:
     def __init__(self):
-        self.d = {"favoritos": [], "resultado": {}, "notas": {}, "faltan": {}, "ahorro": False}
+        self.d = {"favoritos": [], "resultado": {}, "notas": {}, "faltan": {}, "omitidos": [], "ahorro": False}
         try: self.d.update(json.load(open(DATOS, encoding="utf-8")))
         except FileNotFoundError: pass
         except (OSError, ValueError):   # no perder lo que hubiera
@@ -73,7 +74,7 @@ class App:
 
     def lista(self):
         t, q = TIPOS[self.tipo], self.busca.casefold()
-        return [w for w in self.todos if (t == "todos" or w["tipo"] == t or t == "favoritos" and w["id"] in self.d["favoritos"]
+        return [w for w in self.todos if (w["id"] in self.d["omitidos"]) == (t == "omitidos") and (t in ("todos", "omitidos") or w["tipo"] == t or t == "favoritos" and w["id"] in self.d["favoritos"]
                 or t == "sin avisos" and self.d["resultado"].get(w["id"]) == "bien")
                 and (q in w["titulo"].casefold() or q in w["id"])]
 
@@ -135,7 +136,7 @@ class App:
         if not hay: return None   # SSD desconectado o Steam a medias: no se borra nada
         self.ver_actual(); d = self.d
         nuevos = [w for w in self.todos if w["id"] not in d["resultado"]]
-        fuera = {i for i in [*d["resultado"], *d["faltan"], *d["favoritos"], *d["notas"]] if i not in hay}
+        fuera = {i for i in [*d["resultado"], *d["faltan"], *d["favoritos"], *d["omitidos"], *d["notas"]] if i not in hay}
         for carpeta, patron in (("escenas", r"(\d+)"), ("videos", r"(\d+)-.*\.mp4")):   # copias que creó poner-fondo
             base = f"{AQUI}/{carpeta}"
             for n in os.listdir(base) if os.path.isdir(base) else []:
@@ -145,7 +146,8 @@ class App:
                 shutil.rmtree(x, ignore_errors=True) if carpeta == "escenas" else os.remove(x)
         for i in fuera:
             d["resultado"].pop(i, None); d["faltan"].pop(i, None)
-            if i in d["favoritos"]: d["favoritos"].remove(i)
+            for k in ("favoritos", "omitidos"):
+                if i in d[k]: d[k].remove(i)
             if i in d["notas"]: d.setdefault("notas_antiguas", {})[i] = d["notas"].pop(i)   # lo que escribiste no se pierde
         self.guardar(); return len(nuevos), len(fuera)
 
@@ -176,8 +178,15 @@ class App:
         elif k in ("\n", "\r", curses.KEY_ENTER) and w: self.poner(w)
         elif k == "x":
             if self.trabajo: self.msg = "Espera a que termine el cambio actual."
-            else: subprocess.run([PONER, "quitar"], stdout=subprocess.DEVNULL); self.cada = 0; self.ver_actual(); self.msg = "Fondo animado quitado."
+            elif not self.actual: self.msg = "No hay ningún fondo puesto. Para sacar este de la lista, pulsa o."
+            else: subprocess.run([PONER, "quitar"], stdout=subprocess.DEVNULL); self.cada = 0; self.ver_actual(); self.msg = "Fondo quitado del escritorio. Sigue en la lista; para omitirlo, pulsa o."
         elif k == "z": self.azar()
+        elif k == "o" and w:
+            o = self.d["omitidos"]; fuera = w["id"] in o; o.remove(w["id"]) if fuera else o.append(w["id"]); self.guardar()
+            self.msg = f"De vuelta en la lista: {w['titulo']}" if fuera else f"Omitido: {w['titulo']}  (para verlo: t hasta «omitidos»)"
+        elif k == "O":
+            n = [x["id"] for x in self.todos if x["id"] not in self.d["omitidos"] and (self.d["resultado"].get(x["id"]) == "falla" or x["tipo"] not in ("video", "scene"))]
+            self.d["omitidos"] += n; self.guardar(); self.msg = f"Omitidos {len(n)} que no abren." if n else "No hay wallpapers que no abran en la lista."
         elif k == "/": self.busca = self.escribir("Buscar: ", self.busca, vivo=True) or ""; self.i = 0
         elif k == "\x1b": self.busca = ""; self.i = 0
         elif k == "t": self.tipo = (self.tipo + 1) % len(TIPOS); self.i = 0
@@ -259,7 +268,7 @@ class App:
         self.linea(h - 2, " " + (self.msg or (f"Nota: {nota}" if nota else "Falta: " + " · ".join(self.d["faltan"][l[self.i]["id"]]) if l and l[self.i]["id"] in self.d["faltan"] else f"Número: {l[self.i]['id']}" if l else "")), C(3))
         if entrada is not None:
             self.linea(h - 1, " " + entrada, curses.A_BOLD); s.move(h - 1, min(w - 2, 1 + sum(map(ancho, entrada))))
-        else: self.linea(h - 1, " Enter poner · / buscar · t tipo · f favorito · v ver · z azar · x quitar · m mapear · ? ayuda · q salir", C(1))
+        else: self.linea(h - 1, " Enter poner · / buscar · t tipo · f fav · v ver · z azar · x quitar · o omitir · m mapear · ? ayuda · q salir", C(1))
         s.refresh(); return l
 
     def correr(self, s):

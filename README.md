@@ -28,7 +28,7 @@ Es un proyecto personal y experimental. No tiene relación con Wallpaper Engine 
 
 ## Uso
 
-En la lista, **Enter** pone el fondo, **m** revisa todos los wallpapers, **x** quita el fondo y **?** muestra todas las teclas.
+En la lista, **Enter** pone el fondo, **m** revisa todos los wallpapers, **x** quita el fondo del escritorio, **o** omite un wallpaper de la lista, **O** omite todos los que no abren y **?** muestra todas las teclas.
 
 También sirve sin la lista:
 
