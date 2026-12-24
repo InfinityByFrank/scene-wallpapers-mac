@@ -1,0 +1,13 @@
+# Solo se publica el código. Nada de wallpapers, datos personales ni programas compilados.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/escena.swift
+!/fondo.swift
+!/fondos.command
+!/poner-fondo.command
+!/compilar.command
+!/herramientas/
+__pycache__/
+.DS_Store
