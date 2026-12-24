@@ -1,4 +1,6 @@
-# Fondo animado para Mac
+# Wallpaper Engine for Mac (no oficial)
+
+> Unofficial project, not affiliated with or endorsed by Wallpaper Engine or its authors.
 
 Usa en macOS los wallpapers animados de [Wallpaper Engine](https://store.steampowered.com/app/431960/) que ya tienes en Steam: los de **video** y los de **escena** (`scene.pkg`). Se eligen desde una aplicación de terminal.
 
